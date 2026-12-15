@@ -47,7 +47,7 @@
         <h2 class="cadre__titre">{{ o.intitule }}</h2>
         <dl class="cadre__infos">
           <div><dt>Ville</dt><dd>{{ o.ville }}</dd></div>
-          {% if o.remuneration != NON_DEFINI %}<div><dt>Rémunération</dt><dd>{{ o.remuneration }}</dd></div>{% endif %}
+          <div><dt>Rémunération</dt><dd {% if o.remuneration == NON_DEFINI %}class="absent"{% endif %}>{{ NON_PRECISE if o.remuneration == NON_DEFINI else o.remuneration }}</dd></div>
           <div><dt>Durée</dt><dd {% if o.duree == NON_DEFINI %}class="absent"{% endif %}>{{ NON_PRECISE if o.duree == NON_DEFINI else o.duree }}</dd></div>
           <div><dt>Expérience</dt><dd {% if o.experience == NON_PRECISE %}class="absent"{% endif %}>{{ o.experience }}</dd></div>
           <div><dt>Diplôme</dt><dd {% if o.diplome == NON_PRECISE %}class="absent"{% endif %}>{{ o.diplome }}</dd></div>

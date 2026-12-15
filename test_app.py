@@ -26,7 +26,7 @@ r = c.get("/?experience=3 ans%2B&diplome=Bac %2B5").get_data(as_text=True)
 assert "1 offre" in r and "Data Engineer" in r and "Bac +5" in r
 assert "1-3 ans (0)" in r and "Aucun diplôme (0)" in r
 r = c.get("/?ville=Paris").get_data(as_text=True)
-assert r.count('class="absent">Non précisé') == 3   # durée, expérience, diplôme
+assert r.count('class="absent">Non précisé') == 4   # rémunération, durée, expérience, diplôme
 assert "Aucune offre ne correspond" in c.get("/?experience=< 1 an").get_data(as_text=True)
 assert [app.niveau_experience(e) for e in ["Débutant accepté", "0 an", "1 an", "2 à 4 ans", "3 ans", "10 ans", "Non précisé"]] \
     == ["< 1 an", "< 1 an", "1-3 ans", "1-3 ans", "3 ans+", "3 ans+", ""]
