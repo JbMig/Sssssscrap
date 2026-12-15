@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Flask (Python) serving server-rendered pages. Deployed on an online server (host not decided yet).
+Flask (Python) serving server-rendered pages, deployed on Vercel. The scraper runs in GitHub Actions and publishes offres.json.gz on the `donnees` branch, which the site reads.
 
 ## Users
 

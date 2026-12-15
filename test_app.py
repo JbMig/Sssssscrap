@@ -71,4 +71,35 @@ app.recherche["en_cours"] = True
 app.lancer_scraper()
 assert tmp.read_text(encoding="utf-8") == avant and not app.recherche["en_cours"]
 assert "erreur : réseau" in c.get("/").get_data(as_text=True)
+
+# mode en ligne (Vercel) : offres lues sur la branche « donnees », bouton qui lance le workflow GitHub
+import gzip, requests
+appels, runs = [], []
+def faux_github(methode, url, **k):
+    appels.append((methode, url.split(app.GH_REPO, 1)[1]))
+    r = requests.Response(); r.status_code = 200
+    if url.endswith("/commits/donnees"):
+        r._content = json.dumps({"sha": "abc"}).encode()
+    elif "/contents/offres.json.gz" in url:
+        r._content = gzip.compress(tmp.read_bytes())
+    elif url.endswith("/runs"):
+        r._content = json.dumps({"workflow_runs": runs}).encode()
+    elif url.endswith("/dispatches"):
+        r.status_code = 204; r._content = b""
+    return r
+app.requests.request = faux_github
+app.GITHUB, app.GH_TOKEN, app.GH_REPO = True, "jeton", "moi/depot"
+app._cache.update(version=None, verifie=0)
+r = c.get("/").get_data(as_text=True)
+assert "2 offres" in r and "Rechercher les offres" in r
+c.post("/rechercher")
+assert ("POST", "/actions/workflows/scraper.yml/dispatches") in appels
+assert c.get("/statut").get_json()["en_cours"]               # lancée à l'instant, pas encore listée par GitHub
+runs.append({"status": "in_progress", "conclusion": None, "created_at": "2099-01-01T00:00:00Z"})
+app._gh["lu"] = 0; appels.clear()
+c.post("/rechercher")                                          # déjà en cours : pas de second lancement
+assert not any(m == "POST" for m, _ in appels)
+runs[0].update(status="completed", conclusion="failure")
+app._gh["lu"] = 0
+assert "terminé avec le statut « failure »" in c.get("/").get_data(as_text=True)
 print("ok")

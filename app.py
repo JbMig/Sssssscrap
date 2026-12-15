@@ -1,13 +1,20 @@
 """
-Site des missions freelance : affiche offres.json et le rafraîchit avec le scraper.
+Site des missions freelance : affiche les offres et les rafraîchit avec le scraper.
+
+Deux modes, choisis automatiquement :
+- en ligne (Vercel) : avec les variables GH_TOKEN et GH_REPO, le bouton lance le workflow GitHub Actions
+  et les offres sont lues sur la branche « donnees » du dépôt ;
+- en local : sans ces variables, le scraper tourne sur la machine et écrit offres.json.
 
   pip install -r requirements.txt
   python app.py                       # http://localhost:5000
-  gunicorn -w 1 --threads 8 app:app   # en ligne (un seul worker : le verrou de recherche est en mémoire)
 """
-import json, os, re, subprocess, sys, threading, time
+import gzip, json, os, re, subprocess, sys, threading, time
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
+
+import requests
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, url_for
 from werkzeug.utils import secure_filename
@@ -23,19 +30,57 @@ CHAMPS = ("intitule", "description", "remuneration", "duree", "experience", "dip
 FILTRES = {"ville": "ville", "type": "type", "experience": "niveau_experience", "diplome": "niveau_diplome"}
 NIVEAUX = {"experience": ["< 1 an", "1-3 ans", "3 ans+"], "diplome": ["Bac +3-4", "Bac +5", "Aucun diplôme"]}
 
+GH_TOKEN, GH_REPO = os.environ.get("GH_TOKEN"), os.environ.get("GH_REPO")
+GITHUB = bool(GH_TOKEN and GH_REPO)
+WORKFLOW, BRANCHE, FICHIER = "scraper.yml", "donnees", "offres.json.gz"
+VERIF_DONNEES, VERIF_STATUT = 30, 10  # secondes entre deux questions à GitHub, par instance
+
 app = Flask(__name__)
-_cache = {"mtime": None, "offres": [], "valeurs": {"ville": [], "type": [], **NIVEAUX}}
-recherche = {"en_cours": False, "debut": None, "fin": None, "erreur": None}
+_cache = {"version": None, "verifie": 0, "offres": [], "valeurs": {"ville": [], "type": [], **NIVEAUX}}
+recherche = {"en_cours": False, "debut": None, "fin": None, "erreur": None}  # mode local
+_gh = {"etat": None, "lu": 0, "lance": 0, "erreur_lancement": None}         # mode GitHub
 _verrou = threading.Lock()
 
 
+def gh(methode, chemin, **options):
+    """Appel à l'API GitHub du dépôt GH_REPO."""
+    entetes = {"Authorization": f"Bearer {GH_TOKEN}", "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28", **options.pop("headers", {})}
+    r = requests.request(methode, f"https://api.github.com/repos/{GH_REPO}{chemin}", headers=entetes,
+                         timeout=30, **options)
+    r.raise_for_status()
+    return r
+
+
+def source():
+    """(version, fonction qui lit les données) ; version None s'il n'y a encore aucune donnée."""
+    if not GITHUB:
+        if not DONNEES.exists():
+            return None, None
+        return DONNEES.stat().st_mtime, lambda: json.loads(DONNEES.read_text(encoding="utf-8"))
+    if time.time() - _cache["verifie"] < VERIF_DONNEES:
+        return _cache["version"], None
+    _cache["verifie"] = time.time()
+    try:
+        sha = gh("GET", f"/commits/{BRANCHE}").json()["sha"]
+    except requests.HTTPError as e:
+        if e.response.status_code in (404, 422):  # la branche n'existe pas encore : aucune recherche faite
+            return None, None
+        raise
+    brut = lambda: gh("GET", f"/contents/{FICHIER}", params={"ref": sha},
+                      headers={"Accept": "application/vnd.github.raw"}).content
+    return sha, lambda: json.loads(gzip.decompress(brut()))
+
+
 def offres():
-    """Charge offres.json (recharge seulement si le fichier a changé)."""
-    if not DONNEES.exists():
+    """Les offres, rechargées seulement quand une nouvelle version est publiée."""
+    try:
+        version, lire = source()
+    except requests.RequestException as e:  # GitHub injoignable : on garde ce qu'on a
+        app.logger.warning("Lecture des offres impossible : %s", e)
         return _cache
-    mtime = DONNEES.stat().st_mtime
-    if mtime != _cache["mtime"]:
-        d = json.loads(DONNEES.read_text(encoding="utf-8"))
+    if version and version != _cache["version"] and lire:
+        d = lire()
         type_par_url = {o["url"]: t for t, l in d["par_type"].items() for o in l}
         liste = []
         for ville, l in d["par_ville"].items():
@@ -55,7 +100,7 @@ def offres():
                 liste.append(o)
         liste = dedoublonner(liste)  # aussi pour les fichiers produits avant le dédoublonnage
         valeurs = lambda cle: sorted({o[cle] for o in liste}, key=str.lower)
-        _cache.update(mtime=mtime, offres=liste, valeurs={"ville": valeurs("ville"), "type": valeurs("type"), **NIVEAUX},
+        _cache.update(version=version, offres=liste, valeurs={"ville": valeurs("ville"), "type": valeurs("type"), **NIVEAUX},
                       par_id={o["id"]: o for o in liste})
     return _cache
 
@@ -80,8 +125,38 @@ def niveau_diplome(diplome):
     return "Bac +5" if n >= 5 else "Bac +3-4" if n >= 3 else ""
 
 
+def etat_recherche():
+    """{"en_cours", "debut" (timestamp), "erreur"} : lu sur GitHub en ligne, en mémoire en local."""
+    if not GITHUB:
+        return recherche
+    if _gh["etat"] and time.time() - _gh["lu"] < VERIF_STATUT:
+        return _gh["etat"]
+    try:
+        runs = gh("GET", f"/actions/workflows/{WORKFLOW}/runs", params={"per_page": 1}).json()["workflow_runs"]
+    except requests.RequestException as e:
+        return {"en_cours": False, "debut": None, "erreur": f"GitHub injoignable ({e.__class__.__name__})"}
+    dernier = runs[0] if runs else None
+    debut = datetime.fromisoformat(dernier["created_at"].replace("Z", "+00:00")).timestamp() if dernier else 0
+    etat = {"en_cours": bool(dernier) and dernier["status"] != "completed", "debut": debut, "erreur": None}
+    if not etat["en_cours"] and time.time() - _gh["lance"] < 60 and debut < _gh["lance"]:
+        etat.update(en_cours=True, debut=_gh["lance"])  # lancée à l'instant, GitHub ne la liste pas encore
+    elif dernier and not etat["en_cours"] and dernier["conclusion"] not in ("success", "cancelled"):
+        etat["erreur"] = f"le workflow GitHub s'est terminé avec le statut « {dernier['conclusion']} »"
+    if _gh["erreur_lancement"]:
+        etat["erreur"] = _gh["erreur_lancement"]
+    if _gh["etat"] and _gh["etat"]["en_cours"] and not etat["en_cours"]:
+        _cache["verifie"] = 0  # la recherche vient de finir : relire les données tout de suite
+    _gh.update(etat=etat, lu=time.time())
+    return etat
+
+
+@app.context_processor
+def contexte():
+    return {"recherche": etat_recherche()}
+
+
 def lancer_scraper():
-    """Exécute le scraper dans un fichier temporaire, puis remplace offres.json d'un coup."""
+    """Mode local : exécute le scraper dans un fichier temporaire, puis remplace offres.json d'un coup."""
     tmp = DONNEES.with_suffix(".tmp.json")
     try:
         r = subprocess.run([sys.executable, str(ICI / "scraper_mission_freelances.py"), "--sortie", str(tmp)],
@@ -152,21 +227,30 @@ def liste():
     return render_template("index.html", vide=not c["offres"], menus=menus, choisis=choisis,
                            actifs={k: v for k, v in choisis.items() if v}, total=len(resultats), page=page,
                            pages=pages, offres=resultats[(page - 1) * PAR_PAGE: page * PAR_PAGE],
-                           recherche=recherche, NON_DEFINI=NON_DEFINI, NON_PRECISE=NON_PRECISE)
+                           NON_DEFINI=NON_DEFINI, NON_PRECISE=NON_PRECISE)
 
 
 @app.get("/offre/<id>")
 def offre(id):
     o = offres().get("par_id", {}).get(id) or abort(404)
     retour = url_for("liste", **{k: v for k, v in request.args.items() if (k in FILTRES or k == "page") and v})
-    return render_template("offre.html", o=o, retour=retour, NON_DEFINI=NON_DEFINI, NON_PRECISE=NON_PRECISE,
-                           recherche=recherche)
+    return render_template("offre.html", o=o, retour=retour, NON_DEFINI=NON_DEFINI, NON_PRECISE=NON_PRECISE)
 
 
 @app.post("/rechercher")
 def rechercher():
     with _verrou:  # une seule recherche à la fois, même si plusieurs visiteurs cliquent
-        if not recherche["en_cours"]:
+        if GITHUB:
+            _gh["lu"] = 0
+            if not etat_recherche()["en_cours"]:
+                try:
+                    gh("POST", f"/actions/workflows/{WORKFLOW}/dispatches", json={"ref": "main"})
+                    _gh.update(lance=time.time(), erreur_lancement=None, lu=0)
+                except requests.RequestException as e:
+                    code = getattr(e.response, "status_code", "")
+                    _gh.update(erreur_lancement=f"impossible de lancer le workflow GitHub ({code or e.__class__.__name__}) ; "
+                                                "vérifiez GH_TOKEN et GH_REPO", lu=0)
+        elif not recherche["en_cours"]:
             recherche.update(en_cours=True, debut=time.time(), erreur=None)
             threading.Thread(target=lancer_scraper, daemon=True).start()
     return redirect(request.referrer or url_for("liste"))
@@ -174,12 +258,12 @@ def rechercher():
 
 @app.get("/statut")
 def statut():
-    return jsonify(recherche)
+    return jsonify(etat_recherche())
 
 
 @app.errorhandler(404)
 def introuvable(_):
-    return render_template("404.html", recherche=recherche), 404
+    return render_template("404.html"), 404
 
 
 if __name__ == "__main__":
