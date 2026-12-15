@@ -30,6 +30,8 @@ Options : `--liste` (page du site : `paris`, `lyon`, `tech-it`…), `--jours` (a
 
 Chaque offre contient : `intitule`, `description`, `remuneration` (ex. « 550 €/jour », « 45 000 €/an », ou « non défini »), `duree` (ou « non défini ») et `url`. Le JSON les range dans `par_ville` et `par_type`.
 
+Chaque offre n'apparaît qu'une fois : le scraper (et le site, au chargement) fusionne les offres qui ont le même identifiant sur mission-freelances.fr ou le même intitulé dans la même ville, et garde la version la plus complète.
+
 ## Fichiers
 
 | Fichier | Rôle |

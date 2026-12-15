@@ -30,6 +30,17 @@ assert r.headers["Content-Disposition"] == 'attachment; filename="offres-Lyon.js
 assert r.get_json() == {"par_ville": {"Lyon": [o1]}, "par_type": {"Tech & IT": [o1]}}
 assert len(c.get("/telecharger").get_json()["par_ville"]) == 2
 
+# dédoublonnage : même identifiant, même intitulé + ville, et chaîne des deux
+from scraper_mission_freelances import dedoublonner
+def offre(slug, titre, ville, desc="", remu=app.NON_DEFINI):
+    return {"intitule": titre, "ville": ville, "description": desc, "remuneration": remu,
+            "duree": app.NON_DEFINI, "url": f"https://x/missions/{slug}/"}
+oa = offre("dba-paris-2c62e5cd", "DBA Oracle", "Paris", "court")
+ob = offre("dba-bordeaux-2c62e5cd", "DBA Oracle", "Bordeaux", "description plus longue")   # même id que oa
+oc = offre("dba-oracle-bordeaux-11111111", "DBA ORACLE (H/F)", "Bordeaux", remu="500 €/jour")  # même titre+ville que ob
+od = offre("dba-oracle-lyon-22222222", "DBA Oracle", "Lyon")                               # autre ville : autre offre
+assert dedoublonner([oa, ob, oc, od]) == [oc, od]   # oa, ob, oc ne font qu'une ; oc est la plus complète (rémunération)
+
 # une recherche qui échoue garde les anciennes offres et affiche l'erreur
 app.subprocess = types.SimpleNamespace(run=lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "erreur : réseau"))
 avant = tmp.read_text(encoding="utf-8")

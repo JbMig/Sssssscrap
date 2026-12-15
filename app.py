@@ -12,7 +12,7 @@ from pathlib import Path
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, url_for
 from werkzeug.utils import secure_filename
 
-from scraper_mission_freelances import NON_DEFINI, extraire_duree, extraire_remuneration
+from scraper_mission_freelances import NON_DEFINI, dedoublonner, extraire_duree, extraire_remuneration
 
 ICI = Path(__file__).parent
 DONNEES = ICI / "offres.json"
@@ -42,6 +42,7 @@ def offres():
                 o.setdefault("remuneration", extraire_remuneration(texte))
                 o.setdefault("duree", extraire_duree(texte))
                 liste.append(o)
+        liste = dedoublonner(liste)  # aussi pour les fichiers produits avant le dédoublonnage
         compte = lambda cle: sorted(Counter(o[cle] for o in liste).items(), key=lambda c: c[0].lower())
         _cache.update(mtime=mtime, offres=liste, villes=compte("ville"), types=compte("type"),
                       par_id={o["id"]: o for o in liste})

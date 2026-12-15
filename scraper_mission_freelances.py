@@ -4,7 +4,7 @@ Prérequis : pip install requests beautifulsoup4
 
   python scraper_mission_freelances.py --liste paris --jours 0 --max 50
 """
-import argparse, csv, json, re
+import argparse, csv, json, re, unicodedata
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
@@ -122,6 +122,49 @@ def extraire_duree(texte):
     return m.group(1).strip() if m else NON_DEFINI
 
 
+LIEUX_VAGUES = {"France", "Télétravail", "Île-de-France"}
+
+
+def dedoublonner(offres):
+    """Garde une seule fois chaque offre. Deux offres sont la même si elles ont le même identifiant
+    sur le site (fin d'URL en 8 caractères hexadécimaux, ex. « …-puteaux-a055e80b ») ou le même
+    intitulé dans la même ville. Dans chaque groupe on garde la version la plus complète."""
+    def titre(o):
+        t = unicodedata.normalize("NFKD", o["intitule"]).encode("ascii", "ignore").decode().lower()
+        t = re.sub(r"\(?\b[hf]\s*/\s*[hf]\b\)?", " ", t)          # « (H/F) », « F/H »
+        return " ".join(re.findall(r"[a-z0-9]+", t))
+
+    def cles(o):
+        ident = re.search(r"-([0-9a-f]{8})/?$", o["url"])
+        return ([f"id:{ident.group(1)}"] if ident else []) + [f"titre:{titre(o)}|{o['ville']}"]
+
+    def completude(o):
+        return (o.get("remuneration", NON_DEFINI) != NON_DEFINI, o.get("duree", NON_DEFINI) != NON_DEFINI,
+                o["ville"] not in LIEUX_VAGUES, len(o.get("description", "")))
+
+    # union-find : regroupe aussi les chaînes (A = B par identifiant, B = C par intitulé)
+    parent = list(range(len(offres)))
+    def racine(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    premier = {}
+    for i, o in enumerate(offres):
+        for k in cles(o):
+            if k in premier:
+                parent[racine(i)] = racine(premier[k])
+            else:
+                premier[k] = i
+
+    meilleure = {}
+    for i, o in enumerate(offres):
+        r = racine(i)
+        if r not in meilleure or completude(o) > completude(offres[meilleure[r]]):
+            meilleure[r] = i
+    return [offres[i] for i in sorted(meilleure.values())]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--liste", default="", help="ex. paris, tech-it, teletravail (vide = tout)")
@@ -144,6 +187,10 @@ def main():
             texte = o["intitule"] + "\n" + desc
             o["remuneration"] = extraire_remuneration(texte)
             o["duree"] = extraire_duree(texte)
+
+    avant = len(offres)
+    offres = dedoublonner(offres)
+    print(avant - len(offres), "doublons retirés")
 
     par_ville, par_type = defaultdict(list), defaultdict(list)
     for o in offres:
