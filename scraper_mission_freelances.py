@@ -15,7 +15,7 @@ BASE = "https://www.mission-freelances.fr"
 session = requests.Session()
 session.headers["User-Agent"] = "Mozilla/5.0 (scraper-perso)"
 NON_DEFINI = "non défini"
-NON_PRECISE = "non précisé"
+NON_PRECISE = "Non précisé"
 DUREE = r"(?:environ\s+|d[’']?environ\s+)?(?:\d+\s*(?:à|-)\s*)?(?:\d+|un|une|deux|trois|six|douze)\s*(?:mois|ans?|semaines?)(?:\s+renouvelables?)?"
 
 

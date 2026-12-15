@@ -48,6 +48,9 @@ def offres():
                 o.setdefault("duree", extraire_duree(texte))
                 o.setdefault("experience", extraire_experience(texte))
                 o.setdefault("diplome", extraire_diplome(texte))
+                for k in ("experience", "diplome"):  # fichiers écrits avec l'ancien libellé « non précisé »
+                    if o[k].lower() == NON_PRECISE.lower():
+                        o[k] = NON_PRECISE
                 o["niveau_experience"], o["niveau_diplome"] = niveau_experience(o["experience"]), niveau_diplome(o["diplome"])
                 liste.append(o)
         liste = dedoublonner(liste)  # aussi pour les fichiers produits avant le dédoublonnage

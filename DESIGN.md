@@ -28,7 +28,7 @@ System UI stack, one family. Tabular numerals everywhere. Sizes: 32 (offer title
 - **Select**: 44px, native control with a custom chevron.
 - **Banner**: full content width, pale tint, enters with `@starting-style` (opacity + 4px, 250ms).
 - **Empty state**: white panel, centered heading, one explanation, one action.
-- **Offer page**: 760px column; facts panel (Ville, Rémunération, Durée, "Non indiquée" muted when missing), primary link to the source, description split into headings, paragraphs and bullet lists.
+- **Offer page**: 760px column; facts panel (Ville, Rémunération, Durée, Expérience, Diplôme; "Non précisé" muted when missing), primary link to the source, description split into headings, paragraphs and bullet lists.
 
 ## Motion
 

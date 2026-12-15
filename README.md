@@ -28,7 +28,7 @@ python scraper_mission_freelances.py --liste paris --jours 0 --csv paris.csv
 
 Options : `--liste` (page du site : `paris`, `lyon`, `tech-it`…), `--jours` (ancienneté maximale en jours ; « Il y a 2 sem. » compte 14 jours, « Il y a 1 mois » 30), `--max` (nombre d'offres), `--sortie` (fichier JSON), `--csv` (export CSV).
 
-Chaque offre contient : `intitule`, `description`, `remuneration` (ex. « 550 €/jour », « 45 000 €/an », ou « non défini »), `duree` (ou « non défini »), `experience` (ex. « 5 ans », « 3 à 6 ans », « Débutant accepté »), `diplome` (diplôme minimum : « Bac +5 », « Bac +3 », « Aucun diplôme »…) — ces deux derniers valent « non précisé » quand l'offre ne le dit pas — et `url`. Le JSON les range dans `par_ville` et `par_type`.
+Chaque offre contient : `intitule`, `description`, `remuneration` (ex. « 550 €/jour », « 45 000 €/an », ou « non défini »), `duree` (ou « non défini »), `experience` (ex. « 5 ans », « 3 à 6 ans », « Débutant accepté »), `diplome` (diplôme minimum : « Bac +5 », « Bac +3 », « Aucun diplôme »…) — ces deux derniers valent « Non précisé » quand l'offre ne le dit pas — et `url`. Le JSON les range dans `par_ville` et `par_type`.
 
 Chaque offre n'apparaît qu'une fois : le scraper (et le site, au chargement) fusionne les offres qui ont le même identifiant sur mission-freelances.fr ou le même intitulé dans la même ville, et garde la version la plus complète.
 
