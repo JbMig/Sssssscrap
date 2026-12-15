@@ -1,0 +1,167 @@
+"""
+Scraper mission-freelances.fr : classe les offres par ville et par type d'emploi.
+Prérequis : pip install requests beautifulsoup4
+
+  python scraper_mission_freelances.py --liste paris --jours 0 --max 50
+"""
+import argparse, csv, json, re
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
+from bs4 import BeautifulSoup
+
+BASE = "https://www.mission-freelances.fr"
+session = requests.Session()
+session.headers["User-Agent"] = "Mozilla/5.0 (scraper-perso)"
+NON_DEFINI = "non défini"
+DUREE = r"(?:environ\s+|d[’']?environ\s+)?(?:\d+\s*(?:à|-)\s*)?(?:\d+|un|une|deux|trois|six|douze)\s*(?:mois|ans?|semaines?)(?:\s+renouvelables?)?"
+
+
+def soupe(url):
+    r = session.get(url, timeout=30)
+    r.raise_for_status()
+    return BeautifulSoup(r.text, "html.parser")
+
+
+def lire_liste(url):
+    """La page de liste contient toutes les offres dans un bloc JSON."""
+    d = json.loads(soupe(url).find("script", id="mf-missions").string)
+    return [{
+        "intitule": titre,
+        "type": d["c"][c],
+        "ville": d["v"][v].split(",")[0].strip(),   # "Paris, Île-de-France" -> "Paris"
+        "anciennete": d["d"][a],
+        "url": f"{BASE}/missions/{slug}/",
+    } for slug, titre, c, v, _, a in d["m"]]
+
+
+def description(offre):
+    """La fiche contient la description dans un bloc JSON-LD JobPosting."""
+    try:
+        for s in soupe(offre["url"]).find_all("script", type="application/ld+json"):
+            d = json.loads(s.string)
+            if d.get("@type") == "JobPosting":
+                return BeautifulSoup(d["description"], "html.parser").get_text("\n", strip=True)
+    except Exception as e:
+        print("erreur :", offre["url"], e)
+    return ""
+
+
+MOTS = (r"tjm|taux journalier|daily rate|tarif|budget|r[ée]mun[ée]ration|salaire|honoraires|"
+        r"prix d'achat|prix de vente|conditions financi[èe]res|package|r[ée]tribution|gratification|indemnit[ée]")
+MONTANT = r"(?<![\d/.,])(\d{1,3}(?:[  .,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*([kK](?:e\b|(?![a-z])))?"
+DEVISE = r"€|euros?\b|eur\b|chf|\$|usd|£|dhs|mad\b"
+UNITES = [  # (motif, unité affichée, description)
+    (r"/\s*j(?:our)?\b|par jour|par journ[ée]e|/\s*day|per day", "€/jour", "TJM"),
+    (r"/\s*h\b|heure|horaire|hourly", "€/heure", "Taux horaire"),
+    (r"/\s*mois|par mois|mensuel|monthly", "€/mois", "Salaire mensuel"),
+    (r"/\s*an\b|par an|annuel|brut|\bk€|\d\s*k\b|yearly|per year", "€/an", "Salaire annuel"),
+]
+
+def _nombre(txt, k):
+    n = re.sub(r"[  .,](?=\d{3}\b)", "", txt).replace(",", ".")
+    return float(n) * (1000 if k else 1)
+
+def _fmt(x):
+    return f"{x:,.0f}".replace(",", " ") if x == int(x) else f"{x:.2f}".replace(".", ",")
+
+def extraire_remuneration(texte):
+    """Renvoie le montant (« 550 €/jour », « 45 000 €/an »…) : TJM en priorité, sinon salaire, taux horaire, budget…"""
+    autre = None
+    for m in re.finditer(MOTS + r"|\d[\d  .,]*\s*(?:k\s*)?(?:" + DEVISE + r")\s*(?:ht\s*|brut\s*)?(?:/\s*(?:j|h|mois|an)|par (?:jour|journ[ée]e|heure|mois|an))", texte, re.I):
+        bout = texte[m.start(): m.start() + 90].split("\n")[0]
+        bout = re.sub(r"(\d{3,})\s*/\s*(\d{3,})", r"\1 - \2", bout)   # « 550/570 » = fourchette
+        bout = re.split(r"frais", bout, flags=re.I)[0]                # « (hors frais de mission…) »
+        if re.search(r"retard|p[ée]nalit|date", bout, re.I):
+            continue
+        trouves = [(a, k) for a, k in re.findall(MONTANT, bout)
+                   if not re.match(r"\s*(?:%|ans?\b|mois|jours?\b|h\b|heures|semaines?|\d|m\b|m€|millions?|md)", bout[bout.find(a) + len(a):], re.I)]
+        en_k = any(k for _, k in trouves)          # « 55-65 k€ » : le k vaut pour les deux
+        nombres = [_nombre(a, en_k and _nombre(a, "") < 1000) for a, _ in trouves]
+        nombres = [n for n in nombres if n >= 4][:2]
+        if not nombres:
+            continue
+        unite, desc = None, None
+        positions = [(x.start(), u, d) for motif, u, d in UNITES if (x := re.search(motif, bout, re.I))]
+        if positions:                               # l'unité écrite la plus proche du début
+            _, unite, desc = min(positions)
+        elif re.search(r"tjm|journalier|daily|diari", bout, re.I):
+            unite, desc = "€/jour", "TJM"
+        # montants incohérents avec l'unité trouvée : on passe au suivant
+        if (desc == "Salaire annuel" and min(nombres) < 5000) or (desc == "Salaire mensuel" and min(nombres) < 300) \
+                or (desc == "Taux horaire" and max(nombres) > 500):
+            continue
+        if not desc and not (re.search(DEVISE, bout, re.I) or re.match(r"[^:\n]{0,40}:\s*(?:entre\s*)?\d", bout)):
+            continue
+        if desc == "TJM" and not all(80 <= n <= 3000 for n in nombres):
+            desc = None if all(n >= 10000 for n in nombres) else desc
+            if desc is None:
+                unite, desc = "€/an", "Salaire annuel"
+        devise = re.search(DEVISE, bout, re.I)
+        sym = "€" if not devise or devise.group(0).lower().startswith(("€", "eur")) else devise.group(0).upper()
+        a, b = min(nombres), max(nombres)
+        montant = _fmt(a) if a == b else f"{_fmt(a)} - {_fmt(b)}"
+        res = f"{montant} {unite.replace('€', sym)}" if unite else f"{montant} {sym}"
+        if desc == "TJM":
+            return res
+        autre = autre or res
+    return autre or NON_DEFINI
+
+
+def extraire_duree(texte):
+    """Durée : « Durée : 6 mois », « durée de 12 mois », « mission de 2 ans »…"""
+    m = re.search(r"dur[ée]e(?: (?:de la |du |de )?(?:mission|contrat|prestation|engagement))?"
+                  r"(?: (?:estim[ée]e|pr[ée]vue|initiale|indicative))?\s*[:·]\s*([^\n|;]{1,90})", texte, re.I)
+    if m:
+        d = m.group(1).strip()
+        if len(d) > 80:
+            d = d[:80].rsplit(" ", 1)[0] + "…"
+        return d.strip(" .-–,")
+    m = re.search(r"(?:dur[ée]e|mission|contrat|prestation|cdd)[^\n.]{0,40}?\b(" + DUREE + ")", texte, re.I)
+    return m.group(1).strip() if m else NON_DEFINI
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--liste", default="", help="ex. paris, tech-it, teletravail (vide = tout)")
+    p.add_argument("--jours", type=int, help="0 = offres du jour, 2 = moins de 2 jours…")
+    p.add_argument("--max", type=int, help="nombre maximum d'offres")
+    p.add_argument("--sortie", default="offres.json")
+    p.add_argument("--csv", help="export CSV en plus du JSON")
+    a = p.parse_args()
+
+    offres = lire_liste(f"{BASE}/missions/{a.liste + '/' if a.liste else ''}")
+    if a.jours is not None:
+        jours = lambda t: 0 if "aujourd" in t.lower() else int("".join(filter(str.isdigit, t)) or 999)
+        offres = [o for o in offres if jours(o["anciennete"]) <= a.jours]
+    offres = offres[: a.max]
+    print(len(offres), "offres, téléchargement des descriptions…")
+
+    with ThreadPoolExecutor(6) as ex:
+        for o, desc in zip(offres, ex.map(description, offres)):
+            o["description"] = desc
+            texte = o["intitule"] + "\n" + desc
+            o["remuneration"] = extraire_remuneration(texte)
+            o["duree"] = extraire_duree(texte)
+
+    par_ville, par_type = defaultdict(list), defaultdict(list)
+    for o in offres:
+        item = {k: o[k] for k in ("intitule", "description", "remuneration", "duree", "url")}
+        par_ville[o["ville"]].append(item)
+        par_type[o["type"]].append(item)
+
+    with open(a.sortie, "w", encoding="utf-8") as f:
+        json.dump({"par_ville": par_ville, "par_type": par_type}, f, ensure_ascii=False, indent=2)
+    if a.csv:
+        with open(a.csv, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=offres[0].keys() if offres else [], delimiter=";")
+            w.writeheader(); w.writerows(offres)
+
+    print(f"-> {a.sortie} : {len(par_ville)} villes, {len(par_type)} types")
+    for t, l in sorted(par_type.items(), key=lambda kv: -len(kv[1])):
+        print(f"   {t:28} {len(l)}")
+
+
+if __name__ == "__main__":
+    main()

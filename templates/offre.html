@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titre %}{{ o.intitule }} · Missions freelance{% endblock %}
+{% block contenu %}
+<article class="fiche">
+  <a class="lien retour" href="{{ retour }}">← Toutes les offres</a>
+
+  <header class="fiche__tete">
+    <span class="cadre__type">{{ o.type }}</span>
+    <h1>{{ o.intitule }}</h1>
+  </header>
+
+  <dl class="fiche__infos">
+    <div><dt>Ville</dt><dd>{{ o.ville }}</dd></div>
+    <div><dt>Rémunération</dt><dd {% if o.remuneration == NON_DEFINI %}class="absent"{% endif %}>{{ "Non indiquée" if o.remuneration == NON_DEFINI else o.remuneration }}</dd></div>
+    <div><dt>Durée</dt><dd {% if o.duree == NON_DEFINI %}class="absent"{% endif %}>{{ "Non indiquée" if o.duree == NON_DEFINI else o.duree }}</dd></div>
+  </dl>
+
+  <a class="bouton bouton--principal" href="{{ o.url }}" target="_blank" rel="noopener">Voir l'annonce sur mission-freelances.fr</a>
+
+  <section class="fiche__texte">
+    <h2>Description de la mission</h2>
+    <div class="texte">
+      {% for genre, contenu in (o.description | blocs) %}
+        {% if genre == "h" %}<h3>{{ contenu }}</h3>
+        {% elif genre == "ul" %}<ul>{% for item in contenu %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% else %}<p>{{ contenu }}</p>{% endif %}
+      {% else %}
+        <p class="absent">Pas de description pour cette offre.</p>
+      {% endfor %}
+    </div>
+  </section>
+</article>
+{% endblock %}

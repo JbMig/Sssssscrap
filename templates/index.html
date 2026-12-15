@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block contenu %}
+<form class="filtres" method="get" action="{{ url_for('liste') }}">
+  <label class="champ">
+    <span class="champ__nom">Ville</span>
+    <select name="ville" onchange="this.form.submit()">
+      <option value="">Toutes les villes</option>
+      {% for v, n in c.villes %}<option value="{{ v }}" {% if v == ville %}selected{% endif %}>{{ v }} ({{ n }})</option>{% endfor %}
+    </select>
+  </label>
+  <label class="champ">
+    <span class="champ__nom">Type d'emploi</span>
+    <select name="type" onchange="this.form.submit()">
+      <option value="">Tous les types</option>
+      {% for t, n in c.types %}<option value="{{ t }}" {% if t == type_ %}selected{% endif %}>{{ t }} ({{ n }})</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button class="bouton" type="submit">Filtrer</button></noscript>
+  {% if ville or type_ %}<a class="lien" href="{{ url_for('liste') }}">Effacer les filtres</a>{% endif %}
+</form>
+
+{% if not c.offres %}
+  <section class="vide">
+    <h1>Aucune offre pour l'instant</h1>
+    <p>Cliquez sur « Rechercher les offres » pour récupérer les missions de mission-freelances.fr.</p>
+  </section>
+{% elif not offres %}
+  <section class="vide">
+    <h1>Aucune offre ne correspond</h1>
+    <p>Aucune mission {% if type_ %}« {{ type_ }} »{% endif %}{% if ville %} à {{ ville }}{% endif %}.</p>
+    <a class="bouton" href="{{ url_for('liste') }}">Voir toutes les offres</a>
+  </section>
+{% else %}
+  <h1 class="compte">{{ "{:,}".format(total).replace(",", " ") }} offre{{ "s" if total > 1 }}</h1>
+  <ul class="grille">
+    {% for o in offres %}
+    <li>
+      <a class="cadre" href="{{ url_for('offre', id=o.id, ville=ville or None, type=type_ or None, page=page if page > 1 else None) }}">
+        <span class="cadre__type">{{ o.type }}</span>
+        <h2 class="cadre__titre">{{ o.intitule }}</h2>
+        <dl class="cadre__infos">
+          <div><dt>Ville</dt><dd>{{ o.ville }}</dd></div>
+          {% if o.remuneration != NON_DEFINI %}<div><dt>Rémunération</dt><dd>{{ o.remuneration }}</dd></div>{% endif %}
+          {% if o.duree != NON_DEFINI %}<div><dt>Durée</dt><dd>{{ o.duree }}</dd></div>{% endif %}
+        </dl>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+
+  {% if pages > 1 %}
+  <nav class="pagination" aria-label="Pages">
+    {% if page > 1 %}<a class="bouton" href="{{ url_for('liste', ville=ville or None, type=type_ or None, page=page - 1) }}">Précédent</a>{% else %}<span></span>{% endif %}
+    <span>Page {{ page }} sur {{ pages }}</span>
+    {% if page < pages %}<a class="bouton" href="{{ url_for('liste', ville=ville or None, type=type_ or None, page=page + 1) }}">Suivant</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Missions freelance{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="barre">
+    <div class="barre__int">
+      <a class="marque" href="{{ url_for('liste') }}">Missions freelance</a>
+      <form method="post" action="{{ url_for('rechercher') }}">
+        <button class="bouton bouton--principal" type="submit" {% if recherche.en_cours %}disabled aria-busy="true"{% endif %}>
+          {% if recherche.en_cours %}<span class="roue" aria-hidden="true"></span>Recherche en cours…{% else %}Rechercher les offres{% endif %}
+        </button>
+      </form>
+    </div>
+  </header>
+
+  {% if recherche.en_cours %}
+  <div class="bandeau" role="status" data-debut="{{ recherche.debut }}">
+    Récupération des offres sur mission-freelances.fr. Ça prend 10 à 15 minutes ; la page se mettra à jour toute seule.
+    <span class="bandeau__temps"></span>
+  </div>
+  {% elif recherche.erreur %}
+  <div class="bandeau bandeau--erreur" role="alert">
+    La dernière recherche a échoué : {{ recherche.erreur }}. Les offres affichées sont celles d'avant. Réessayez avec « Rechercher les offres ».
+  </div>
+  {% endif %}
+
+  <main class="page">{% block contenu %}{% endblock %}</main>
+
+  {% if recherche.en_cours %}
+  <script>
+    // Interroge le serveur pendant la recherche, recharge la page quand elle est finie.
+    const temps = document.querySelector(".bandeau__temps");
+    const debut = Number(document.querySelector(".bandeau").dataset.debut) * 1000;
+    async function verifier() {
+      temps.textContent = `(en cours depuis ${Math.floor((Date.now() - debut) / 60000)} min)`;
+      try {
+        const s = await (await fetch("{{ url_for('statut') }}")).json();
+        if (!s.en_cours) location.reload();
+      } catch (e) { /* serveur momentanément injoignable : on réessaie au tour suivant */ }
+    }
+    verifier();
+    setInterval(verifier, 5000);
+  </script>
+  {% endif %}
+</body>
+</html>

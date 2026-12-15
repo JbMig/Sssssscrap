@@ -1,0 +1,15 @@
+# données générées par le scraper (≈ 50 Mo)
+offres.json
+offres.tmp.json
+.cache_fiches.json
+*.csv
+
+__pycache__/
+.venv/
+venv/
+
+# fichiers de travail d'Impeccable
+.impeccable/review/
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/config.local.json

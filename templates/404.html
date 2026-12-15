@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titre %}Offre introuvable · Missions freelance{% endblock %}
+{% block contenu %}
+<section class="vide">
+  <h1>Offre introuvable</h1>
+  <p>Cette mission n'existe plus, ou elle a disparu à la dernière recherche.</p>
+  <a class="bouton" href="{{ url_for('liste') }}">Voir toutes les offres</a>
+</section>
+{% endblock %}
