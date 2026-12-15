@@ -41,6 +41,10 @@ oc = offre("dba-oracle-bordeaux-11111111", "DBA ORACLE (H/F)", "Bordeaux", remu=
 od = offre("dba-oracle-lyon-22222222", "DBA Oracle", "Lyon")                               # autre ville : autre offre
 assert dedoublonner([oa, ob, oc, od]) == [oc, od]   # oa, ob, oc ne font qu'une ; oc est la plus complète (rémunération)
 
+from scraper_mission_freelances import anciennete_en_jours
+assert [anciennete_en_jours(t) for t in ["Aujourd'hui", "Hier", "Il y a 4 jours", "Il y a 2 sem.", "Il y a 1 mois", "?"]] \
+    == [0, 1, 4, 14, 30, 9999]
+
 # une recherche qui échoue garde les anciennes offres et affiche l'erreur
 app.subprocess = types.SimpleNamespace(run=lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "erreur : réseau"))
 avant = tmp.read_text(encoding="utf-8")

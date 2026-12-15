@@ -122,7 +122,20 @@ def extraire_duree(texte):
     return m.group(1).strip() if m else NON_DEFINI
 
 
-LIEUX_VAGUES = {"France", "Télétravail", "Île-de-France"}
+def anciennete_en_jours(texte):
+    """« Aujourd'hui » -> 0, « Hier » -> 1, « Il y a 4 jours » -> 4, « Il y a 2 sem. » -> 14, « Il y a 1 mois » -> 30."""
+    t = texte.lower()
+    if "aujourd" in t:
+        return 0
+    if "hier" in t:
+        return 1
+    m = re.search(r"(\d+)\s*(jour|sem|mois|an)", t)
+    if not m:
+        return 9999  # format inconnu : l'offre est considérée comme ancienne
+    return int(m.group(1)) * {"jour": 1, "sem": 7, "mois": 30, "an": 365}[m.group(2)]
+
+
+LIEUX_VAGUES ={"France", "Télétravail", "Île-de-France"}
 
 
 def dedoublonner(offres):
@@ -176,8 +189,7 @@ def main():
 
     offres = lire_liste(f"{BASE}/missions/{a.liste + '/' if a.liste else ''}")
     if a.jours is not None:
-        jours = lambda t: 0 if "aujourd" in t.lower() else int("".join(filter(str.isdigit, t)) or 999)
-        offres = [o for o in offres if jours(o["anciennete"]) <= a.jours]
+        offres = [o for o in offres if anciennete_en_jours(o["anciennete"]) <= a.jours]
     offres = offres[: a.max]
     print(len(offres), "offres, téléchargement des descriptions…")
 
