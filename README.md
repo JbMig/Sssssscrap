@@ -10,7 +10,9 @@ Sur Vercel, le site ne fait pas tourner le scraper lui-même (durée limitée, f
 2. le workflow récupère toutes les offres (10 à 15 minutes) et publie `offres.json.gz` sur la branche `donnees`, réécrite à chaque fois ;
 3. le site lit ce fichier sur GitHub et affiche les nouvelles offres dès qu'il est publié. Le bandeau « Recherche en cours » suit le workflow et recharge la page à la fin.
 
-Le workflow tourne aussi chaque matin (6 h 17 à Paris en hiver) et peut être lancé à la main : onglet **Actions** → **Recherche des offres** → **Run workflow**. Il ne publie jamais une liste vide : si la recherche ne trouve rien, les offres précédentes restent.
+Le workflow peut aussi être lancé à la main : onglet **Actions** → **Recherche des offres** → **Run workflow**. Il ne publie jamais une liste vide : si la recherche ne trouve rien, les offres précédentes restent.
+
+Le site ne part jamais vide : `offres.json.gz`, à la racine du dépôt, contient des offres récupérées par le scraper. Le site les affiche tant qu'aucune recherche n'a été publiée sur la branche `donnees`, ou si GitHub est injoignable. La branche `donnees` contient son propre `vercel.json`, qui empêche Vercel de la déployer.
 
 ## En local
 
@@ -19,7 +21,7 @@ pip install -r requirements.txt
 python app.py                         # http://localhost:5000 (sur Mac : PORT=8000 python app.py, le port 5000 est pris par AirPlay)
 ```
 
-Sans `GH_TOKEN` ni `GH_REPO`, le bouton lance le scraper sur votre machine et écrit `offres.json` ; la page se met à jour toute seule à la fin. Avec ces deux variables, le site local se comporte comme la version en ligne.
+Sans `GH_TOKEN` ni `GH_REPO`, le site affiche `offres.json` s'il existe (sinon les offres de départ de `offres.json.gz`), et le bouton lance le scraper sur votre machine et écrit `offres.json` ; la page se met à jour toute seule à la fin. Avec ces deux variables, le site local se comporte comme la version en ligne.
 
 ## Utiliser le scraper seul
 
@@ -40,8 +42,8 @@ Chaque offre n'apparaît qu'une fois : le scraper (et le site, au chargement) fu
 |---|---|
 | `scraper_mission_freelances.py` | récupère les offres, extrait rémunération, durée, expérience et diplôme, retire les doublons |
 | `app.py` | site Flask : liste filtrée, page d'une offre, lancement de la recherche (GitHub Actions ou local) |
-| `.github/workflows/scraper.yml` | recherche quotidienne ou à la demande, publiée sur la branche `donnees` |
-| `vercel.json` | réglage Vercel : pas de déploiement de la branche `donnees` |
+| `.github/workflows/scraper.yml` | recherche à la demande, publiée sur la branche `donnees` |
+| `offres.json.gz` | offres de départ, affichées tant qu'aucune recherche n'est publiée |
 | `templates/`, `static/style.css` | pages et style |
 | `test_app.py` | vérifications sans réseau : `python test_app.py` |
 | `PRODUCT.md`, `DESIGN.md` | contexte produit et choix de design |

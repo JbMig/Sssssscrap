@@ -23,7 +23,8 @@ from scraper_mission_freelances import (NON_DEFINI, NON_PRECISE, dedoublonner, e
                                         extraire_experience, extraire_remuneration)
 
 ICI = Path(__file__).parent
-DONNEES = ICI / "offres.json"
+DONNEES = ICI / "offres.json"            # écrit par une recherche en local
+BASE = ICI / "offres.json.gz"            # offres de départ livrées avec le site
 PAR_PAGE = 30
 CHAMPS = ("intitule", "description", "remuneration", "duree", "experience", "diplome", "url")
 # filtre de l'URL -> champ de l'offre comparé ; les niveaux ont des valeurs fixes, dans cet ordre
@@ -53,34 +54,43 @@ def gh(methode, chemin, **options):
 
 
 def source():
-    """(version, fonction qui lit les données) ; version None s'il n'y a encore aucune donnée."""
-    if not GITHUB:
-        if not DONNEES.exists():
-            return None, None
+    """(version, fonction qui lit les données) : la dernière recherche publiée si elle existe, sinon les
+    offres de départ livrées avec le site. Le site n'est donc jamais vide."""
+    if GITHUB:
+        if time.time() - _cache["verifie"] < VERIF_DONNEES:
+            return _cache["version"], None
+        _cache["verifie"] = time.time()
+        try:
+            sha = gh("GET", f"/commits/{BRANCHE}").json()["sha"]
+            brut = lambda: gh("GET", f"/contents/{FICHIER}", params={"ref": sha},
+                              headers={"Accept": "application/vnd.github.raw"}).content
+            return sha, lambda: json.loads(gzip.decompress(brut()))
+        except requests.RequestException as e:
+            # branche absente (aucune recherche publiée) ou GitHub injoignable : on garde ce qu'on a, sinon la base
+            app.logger.warning("Offres publiées illisibles : %s", e)
+            if _cache["version"]:
+                return _cache["version"], None
+    elif DONNEES.exists():
         return DONNEES.stat().st_mtime, lambda: json.loads(DONNEES.read_text(encoding="utf-8"))
-    if time.time() - _cache["verifie"] < VERIF_DONNEES:
-        return _cache["version"], None
-    _cache["verifie"] = time.time()
-    try:
-        sha = gh("GET", f"/commits/{BRANCHE}").json()["sha"]
-    except requests.HTTPError as e:
-        if e.response.status_code in (404, 422):  # la branche n'existe pas encore : aucune recherche faite
-            return None, None
-        raise
-    brut = lambda: gh("GET", f"/contents/{FICHIER}", params={"ref": sha},
-                      headers={"Accept": "application/vnd.github.raw"}).content
-    return sha, lambda: json.loads(gzip.decompress(brut()))
+    return lire_base()
+
+
+def lire_base():
+    if not BASE.exists():
+        return None, None
+    return "base", lambda: json.loads(gzip.decompress(BASE.read_bytes()))
 
 
 def offres():
     """Les offres, rechargées seulement quand une nouvelle version est publiée."""
     try:
         version, lire = source()
-    except requests.RequestException as e:  # GitHub injoignable : on garde ce qu'on a
+        d = lire() if version and version != _cache["version"] and lire else None
+    except requests.RequestException as e:  # fichier publié illisible : on garde ce qu'on a, sinon la base
         app.logger.warning("Lecture des offres impossible : %s", e)
-        return _cache
-    if version and version != _cache["version"] and lire:
-        d = lire()
+        version, lire = (None, None) if _cache["version"] else lire_base()
+        d = lire() if lire else None
+    if d:
         type_par_url = {o["url"]: t for t, l in d["par_type"].items() for o in l}
         liste = []
         for ville, l in d["par_ville"].items():

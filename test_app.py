@@ -102,4 +102,19 @@ assert not any(m == "POST" for m, _ in appels)
 runs[0].update(status="completed", conclusion="failure")
 app._gh["lu"] = 0
 assert "terminé avec le statut « failure »" in c.get("/").get_data(as_text=True)
+
+# le site ne part jamais vide : sans offres publiées (ou GitHub injoignable), il lit le JSON de base
+base = tmp.with_name("base.json.gz")
+base.write_bytes(gzip.compress(json.dumps({"par_ville": {"Nantes": [o1]}, "par_type": {"Tech & IT": [o1]}}).encode()))
+app.BASE = base
+def branche_absente(methode, url, **k):
+    r = requests.Response(); r.status_code = 404; r._content = b"{}"; r.url = url
+    return r
+app.requests.request = branche_absente
+app._cache.update(version=None, verifie=0)
+assert "Nantes (1)" in c.get("/").get_data(as_text=True)
+app.GITHUB = False
+app.DONNEES = tmp.with_name("absent.json")
+app._cache.update(version=None, verifie=0)
+assert "Nantes (1)" in c.get("/").get_data(as_text=True)
 print("ok")

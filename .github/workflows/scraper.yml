@@ -1,11 +1,9 @@
 # Récupère toutes les offres et les publie sur la branche « donnees », lue par le site.
-# Lancé par le bouton « Rechercher les offres » du site, chaque matin, ou à la main (onglet Actions → Run workflow).
+# Lancé par le bouton « Rechercher les offres » du site, ou à la main (onglet Actions → Run workflow).
 name: Recherche des offres
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 5 * * *"   # 5 h 17 UTC, soit 6 h 17 à Paris en hiver
 
 concurrency:              # jamais deux recherches en même temps : la seconde attend la fin de la première
   group: recherche-offres
@@ -43,8 +41,10 @@ jobs:
           gzip -9 -c offres.json > "$RUNNER_TEMP/offres.json.gz"
           cd "$(mktemp -d)"
           cp "$RUNNER_TEMP/offres.json.gz" .
+          # Vercel lit le vercel.json de la branche qu'il déploie : celui-ci lui dit de ne jamais déployer « donnees »
+          echo '{"git": {"deploymentEnabled": false}}' > vercel.json
           git init -q -b donnees
-          git add offres.json.gz
+          git add offres.json.gz vercel.json
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Offres du $(date -u '+%Y-%m-%d %H:%M') UTC"
           # un seul commit, réécrit à chaque fois : l'historique du dépôt ne grossit pas
