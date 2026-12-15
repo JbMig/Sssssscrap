@@ -12,21 +12,6 @@ Sur Vercel, le site ne fait pas tourner le scraper lui-même (durée limitée, f
 
 Le workflow tourne aussi chaque matin (6 h 17 à Paris en hiver) et peut être lancé à la main : onglet **Actions** → **Recherche des offres** → **Run workflow**. Il ne publie jamais une liste vide : si la recherche ne trouve rien, les offres précédentes restent.
 
-### Configuration
-
-1. **Clé GitHub** : github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Accès au seul dépôt `JbMig/Sssssscrap`, permissions **Actions : Read and write** et **Contents : Read-only**.
-2. **Variables Vercel** : projet → Settings → Environment Variables :
-
-   | Clé | Valeur |
-   |---|---|
-   | `GH_TOKEN` | la clé `github_pat_…` |
-   | `GH_REPO` | `JbMig/Sssssscrap` |
-
-   puis redéployez le projet.
-3. **Premières offres** : cliquez sur « Rechercher les offres » (ou lancez le workflow à la main). Tant que la branche `donnees` n'existe pas, le site affiche « Aucune offre pour l'instant ».
-
-`vercel.json` empêche Vercel de déployer la branche `donnees`, qui ne contient que les données. Gardez la clé GitHub uniquement dans les variables Vercel, jamais dans le code.
-
 ## En local
 
 ```bash
