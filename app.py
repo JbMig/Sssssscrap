@@ -13,6 +13,7 @@ import gzip, json, os, re, subprocess, sys, threading, time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import requests
 
@@ -186,6 +187,8 @@ def blocs(texte):
     """Découpe la description en titres, paragraphes et listes à puces pour la page d'une offre."""
     sortie = []
     for ligne in filter(None, (l.strip() for l in texte.splitlines())):
+        if not re.search(r"\w", ligne):  # ligne faite seulement de tirets ou de puces
+            continue
         if ligne[0] in "•-–*·▪✔✅➤>" and len(ligne) > 1:
             item = ligne.lstrip("•-–*·▪✔✅➤> ").strip()
             if sortie and sortie[-1][0] == "ul":
@@ -263,7 +266,11 @@ def rechercher():
         elif not recherche["en_cours"]:
             recherche.update(en_cours=True, debut=time.time(), erreur=None)
             threading.Thread(target=lancer_scraper, daemon=True).start()
-    return redirect(request.referrer or url_for("liste"))
+    # on revient sur la page d'où vient le clic, seulement si elle est sur ce site
+    precedente = urlsplit(request.referrer or "")
+    if precedente.netloc == request.host and precedente.path.startswith("/"):
+        return redirect(precedente.path + (f"?{precedente.query}" if precedente.query else ""))
+    return redirect(url_for("liste"))
 
 
 @app.get("/statut")

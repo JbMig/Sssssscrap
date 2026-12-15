@@ -77,7 +77,7 @@ def extraire_remuneration(texte):
         if re.search(r"retard|p[ée]nalit|date", bout, re.I):
             continue
         trouves = [(a, k) for a, k in re.findall(MONTANT, bout)
-                   if not re.match(r"\s*(?:%|ans?\b|mois|jours?\b|h\b|heures|semaines?|\d|m\b|m€|millions?|md)", bout[bout.find(a) + len(a):], re.I)]
+                   if not re.match(r"\s*(?:%|ans?\b|mois|jours?\b|h\b|heures|semaines?|\d|m\b|m€|millions?|md|/\s*\d)", bout[bout.find(a) + len(a):], re.I)]
         en_k = any(k for _, k in trouves)          # « 55-65 k€ » : le k vaut pour les deux
         nombres = [_nombre(a, en_k and _nombre(a, "") < 1000) for a, _ in trouves]
         nombres = [n for n in nombres if n >= 4][:2]
@@ -144,7 +144,11 @@ def extraire_experience(texte):
         if not re.search(r"exp[ée]rience|s[ée]niorit[ée]|experience", ligne, re.I):
             continue
         for m in re.finditer(ANS, ligne, re.I):
-            contexte = ligne[max(0, m.start() - 80): m.end() + 80]
+            # le mot « expérience » doit être dans la même phrase (« Mission de 3 ans. Expérience en Java… » : non)
+            fins = [x.end() for x in re.finditer(r"[.!]\s", ligne)]   # fins de phrase (pas « .NET »)
+            debut = max([f for f in fins if f <= m.start()], default=0)
+            fin = min([f for f in fins if f > m.end()], default=len(ligne))
+            contexte = ligne[debut:fin]
             if not re.search(r"exp[ée]rience|s[ée]niorit[ée]|experience", contexte, re.I):
                 continue
             a, b = int(m.group(1)), int(m.group(2) or 0)
@@ -228,7 +232,12 @@ def main():
     p.add_argument("--csv", help="export CSV en plus du JSON")
     a = p.parse_args()
 
-    offres = lire_liste(f"{BASE}/missions/{a.liste + '/' if a.liste else ''}")
+    url = f"{BASE}/missions/{a.liste + '/' if a.liste else ''}"
+    try:
+        offres = lire_liste(url)
+    except requests.HTTPError as e:
+        raise SystemExit(f"Page introuvable ({e.response.status_code}) : {url}\n"
+                         "Vérifiez --liste : un nom de ville ou de catégorie du site, ex. paris, lyon, tech-it.")
     if a.jours is not None:
         offres = [o for o in offres if anciennete_en_jours(o["anciennete"]) <= a.jours]
     offres = offres[: a.max]

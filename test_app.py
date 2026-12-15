@@ -1,5 +1,5 @@
 """Vérifications rapides du site, sans réseau : python test_app.py"""
-import json, subprocess, tempfile, types
+import json, subprocess, tempfile, time, types
 from pathlib import Path
 
 import app
@@ -38,6 +38,12 @@ assert extraire_experience("Débutant(e)s bienvenu(e)s !") == "Débutant accept�
 assert extraire_experience("Mission de 12 mois") == "Non précisé"
 assert extraire_diplome("Formation BAC+4/5 souhaitée") == "Bac +4"
 assert extraire_diplome("Le but de la mission est de…") == "Non précisé"   # « but » n'est pas le BUT
+# bugs trouvés en recette
+from scraper_mission_freelances import extraire_remuneration
+assert extraire_remuneration("TJM : 450 € HT. Démarrage le 05/01/2027") == "450 €/jour"          # pas « 5 - 450 »
+assert extraire_experience("Mission de 3 ans. Expérience en Java appréciée.") == "Non précisé"  # durée ≠ expérience
+assert extraire_experience("Expérience avancée sur .NET (5 à 8 ans) et Angular") == "5 à 8 ans"
+assert app.blocs("-\n•Point\nTexte normal.") == [("ul", ["Point"]), ("p", "Texte normal.")]       # ligne « - » ignorée
 
 r = c.get("/offre/data-engineer-lyon-1?ville=Lyon").get_data(as_text=True)
 assert "<h3>Contexte</h3>" in r and "<li>Python</li>" in r and 'href="/?ville=Lyon"' in r
@@ -63,6 +69,15 @@ assert dedoublonner([oa, ob, oc, od]) == [oc, od]   # oa, ob, oc ne font qu'une 
 from scraper_mission_freelances import anciennete_en_jours
 assert [anciennete_en_jours(t) for t in ["Aujourd'hui", "Hier", "Il y a 4 jours", "Il y a 2 sem.", "Il y a 1 mois", "?"]] \
     == [0, 1, 4, 14, 30, 9999]
+
+# après « Rechercher », retour sur la page d'origine seulement si elle est sur ce site
+app.subprocess = types.SimpleNamespace(run=lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "erreur : réseau"))
+r = c.post("/rechercher", headers={"Referer": "https://site-malveillant.example/piege"})
+assert r.headers["Location"] == "/"
+app.recherche["en_cours"] = False
+r = c.post("/rechercher", headers={"Referer": "http://localhost/?ville=Lyon"})
+assert r.headers["Location"] == "/?ville=Lyon"
+time.sleep(0.2); app.recherche.update(en_cours=False, erreur=None)
 
 # une recherche qui échoue garde les anciennes offres et affiche l'erreur
 app.subprocess = types.SimpleNamespace(run=lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "erreur : réseau"))
