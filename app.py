@@ -89,10 +89,10 @@ def offres():
                 o = {**o, "ville": ville, "type": type_par_url.get(o["url"], ""),
                      "id": o["url"].rstrip("/").rsplit("/", 1)[-1]}
                 # fichiers produits avant l'ajout de ces champs
-                o.setdefault("remuneration", extraire_remuneration(texte))
-                o.setdefault("duree", extraire_duree(texte))
-                o.setdefault("experience", extraire_experience(texte))
-                o.setdefault("diplome", extraire_diplome(texte))
+                for champ, extraire in (("remuneration", extraire_remuneration), ("duree", extraire_duree),
+                                        ("experience", extraire_experience), ("diplome", extraire_diplome)):
+                    if champ not in o:  # pas setdefault : l'extraction est lente, on ne la fait que si besoin
+                        o[champ] = extraire(texte)
                 for k in ("experience", "diplome"):  # fichiers écrits avec l'ancien libellé « non précisé »
                     if o[k].lower() == NON_PRECISE.lower():
                         o[k] = NON_PRECISE
