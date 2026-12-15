@@ -85,7 +85,8 @@ h1, h2 { margin: 0; text-wrap: balance; }
 .filtres .lien { line-height: 44px; }
 
 /* Liste */
-.compte { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
+.entete-liste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.compte { font-size: 20px; font-weight: 700; }
 .grille { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .grille li { display: flex; }
 .cadre {

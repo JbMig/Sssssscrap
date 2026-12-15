@@ -25,6 +25,11 @@ assert "<h3>Contexte</h3>" in r and "<li>Python</li>" in r and 'href="/?ville=Ly
 assert "Non indiquée" in c.get("/offre/monteur-paris-2").get_data(as_text=True)  # champs calculés pour l'ancien format
 assert c.get("/offre/inconnue").status_code == 404
 
+r = c.get("/telecharger?ville=Lyon")
+assert r.headers["Content-Disposition"] == 'attachment; filename="offres-Lyon.json"'
+assert r.get_json() == {"par_ville": {"Lyon": [o1]}, "par_type": {"Tech & IT": [o1]}}
+assert len(c.get("/telecharger").get_json()["par_ville"]) == 2
+
 # une recherche qui échoue garde les anciennes offres et affiche l'erreur
 app.subprocess = types.SimpleNamespace(run=lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "erreur : réseau"))
 avant = tmp.read_text(encoding="utf-8")

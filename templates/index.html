@@ -31,7 +31,13 @@
     <a class="bouton" href="{{ url_for('liste') }}">Voir toutes les offres</a>
   </section>
 {% else %}
-  <h1 class="compte">{{ "{:,}".format(total).replace(",", " ") }} offre{{ "s" if total > 1 }}</h1>
+  <div class="entete-liste">
+    <h1 class="compte">{{ "{:,}".format(total).replace(",", " ") }} offre{{ "s" if total > 1 }}</h1>
+    <a class="bouton" href="{{ url_for('telecharger', ville=ville or None, type=type_ or None) }}" download>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M2.5 13.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Télécharger en JSON
+    </a>
+  </div>
   <ul class="grille">
     {% for o in offres %}
     <li>

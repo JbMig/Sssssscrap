@@ -1,6 +1,6 @@
 # Sssssscrap
 
-Site qui affiche les missions freelance de [mission-freelances.fr](https://www.mission-freelances.fr/), avec des filtres par ville et par type d'emploi, une page par offre (rémunération, durée, description) et un bouton « Rechercher les offres » qui relance le scraper.
+Site qui affiche les missions freelance de [mission-freelances.fr](https://www.mission-freelances.fr/), avec des filtres par ville et par type d'emploi, une page par offre (rémunération, durée, description), un bouton « Rechercher les offres » qui relance le scraper et un bouton « Télécharger en JSON » qui exporte les offres affichées (filtres compris, au même format que le scraper).
 
 ## Lancer le site
 

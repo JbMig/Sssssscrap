@@ -9,7 +9,8 @@ import json, os, subprocess, sys, threading, time
 from collections import Counter
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, jsonify, redirect, render_template, request, url_for
+from werkzeug.utils import secure_filename
 
 from scraper_mission_freelances import NON_DEFINI, extraire_duree, extraire_remuneration
 
@@ -81,6 +82,24 @@ def blocs(texte):
     return sortie
 
 
+def filtrer(ville, type_):
+    return [o for o in offres()["offres"] if (not ville or o["ville"] == ville) and (not type_ or o["type"] == type_)]
+
+
+@app.get("/telecharger")
+def telecharger():
+    """Les offres affichées (filtres compris), au même format que la sortie du scraper."""
+    ville, type_ = request.args.get("ville", ""), request.args.get("type", "")
+    par_ville, par_type = {}, {}
+    for o in filtrer(ville, type_):
+        item = {k: o[k] for k in ("intitule", "description", "remuneration", "duree", "url")}
+        par_ville.setdefault(o["ville"], []).append(item)
+        par_type.setdefault(o["type"], []).append(item)
+    nom = "-".join(filter(None, ["offres", secure_filename(ville), secure_filename(type_)])) + ".json"
+    return Response(json.dumps({"par_ville": par_ville, "par_type": par_type}, ensure_ascii=False, indent=2),
+                    mimetype="application/json", headers={"Content-Disposition": f'attachment; filename="{nom}"'})
+
+
 @app.get("/")
 def liste():
     c = offres()
@@ -90,7 +109,7 @@ def liste():
     types = Counter(o["type"] for o in c["offres"] if not ville or o["ville"] == ville)
     c = {**c, "villes": [(v, villes[v]) for v, _ in c["villes"] if villes[v] or v == ville],
          "types": [(t, types[t]) for t, _ in c["types"] if types[t] or t == type_]}
-    resultats = [o for o in c["offres"] if (not ville or o["ville"] == ville) and (not type_ or o["type"] == type_)]
+    resultats = filtrer(ville, type_)
     pages = max(1, -(-len(resultats) // PAR_PAGE))
     page = min(max(request.args.get("page", 1, type=int), 1), pages)
     return render_template("index.html", c=c, ville=ville, type_=type_, total=len(resultats), page=page,
