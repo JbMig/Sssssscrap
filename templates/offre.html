@@ -13,6 +13,8 @@
     <div><dt>Ville</dt><dd>{{ o.ville }}</dd></div>
     <div><dt>Rémunération</dt><dd {% if o.remuneration == NON_DEFINI %}class="absent"{% endif %}>{{ "Non indiquée" if o.remuneration == NON_DEFINI else o.remuneration }}</dd></div>
     <div><dt>Durée</dt><dd {% if o.duree == NON_DEFINI %}class="absent"{% endif %}>{{ "Non indiquée" if o.duree == NON_DEFINI else o.duree }}</dd></div>
+    <div><dt>Expérience</dt><dd {% if o.experience == NON_PRECISE %}class="absent"{% endif %}>{{ o.experience }}</dd></div>
+    <div><dt>Diplôme</dt><dd {% if o.diplome == NON_PRECISE %}class="absent"{% endif %}>{{ o.diplome }}</dd></div>
   </dl>
 
   <a class="bouton bouton--principal" href="{{ o.url }}" target="_blank" rel="noopener">Voir l'annonce sur mission-freelances.fr</a>

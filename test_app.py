@@ -5,7 +5,8 @@ from pathlib import Path
 import app
 
 o1 = {"intitule": "Data Engineer", "description": "Contexte\n• Python\n• SQL\nTJM : 550 €/jour. Durée : 6 mois",
-      "remuneration": "550 €/jour", "duree": "6 mois", "url": "https://x/missions/data-engineer-lyon-1/"}
+      "remuneration": "550 €/jour", "duree": "6 mois", "experience": "5 ans", "diplome": "Bac +5",
+      "url": "https://x/missions/data-engineer-lyon-1/"}
 o2 = {"intitule": "Monteur vidéo", "description": "Montage.", "url": "https://x/missions/monteur-paris-2/"}  # ancien format
 tmp = Path(tempfile.mkdtemp()) / "offres.json"
 tmp.write_text(json.dumps({"par_ville": {"Lyon": [o1], "Paris": [o2]},
@@ -19,6 +20,24 @@ r = c.get("/?ville=Lyon").get_data(as_text=True)
 assert "Data Engineer" in r and "Monteur vidéo" not in r
 assert "Tech &amp; IT (1)" in r and "Photo, Vidéo &amp; Son" not in r   # compteurs croisés
 assert "Aucune offre ne correspond" in c.get("/?ville=Lyon&type=Photo, Vidéo %26 Son").get_data(as_text=True)
+
+# expérience et diplôme : affichés, filtrables, « non précisé » quand absents
+r = c.get("/?experience=3 ans%2B&diplome=Bac %2B5").get_data(as_text=True)
+assert "1 offre" in r and "Data Engineer" in r and "Bac +5" in r
+assert "1-3 ans (0)" in r and "Aucun diplôme (0)" in r
+r = c.get("/?ville=Paris").get_data(as_text=True)
+assert r.count('class="absent">non précisé') == 2
+assert "Aucune offre ne correspond" in c.get("/?experience=< 1 an").get_data(as_text=True)
+assert [app.niveau_experience(e) for e in ["Débutant accepté", "0 an", "1 an", "2 à 4 ans", "3 ans", "10 ans", "non précisé"]] \
+    == ["< 1 an", "< 1 an", "1-3 ans", "1-3 ans", "3 ans+", "3 ans+", ""]
+assert [app.niveau_diplome(d) for d in ["Aucun diplôme", "Bac +2", "Bac +3", "Bac +4", "Bac +5", "Bac +8", "non précisé"]] \
+    == ["Aucun diplôme", "", "Bac +3-4", "Bac +3-4", "Bac +5", "Bac +5", ""]
+from scraper_mission_freelances import extraire_diplome, extraire_experience
+assert extraire_experience("Profil\nVous avez entre 3 et 6 ans d'expérience en BI.") == "3 à 6 ans"
+assert extraire_experience("Débutant(e)s bienvenu(e)s !") == "Débutant accepté"
+assert extraire_experience("Mission de 12 mois") == "non précisé"
+assert extraire_diplome("Formation BAC+4/5 souhaitée") == "Bac +4"
+assert extraire_diplome("Le but de la mission est de…") == "non précisé"   # « but » n'est pas le BUT
 
 r = c.get("/offre/data-engineer-lyon-1?ville=Lyon").get_data(as_text=True)
 assert "<h3>Contexte</h3>" in r and "<li>Python</li>" in r and 'href="/?ville=Lyon"' in r

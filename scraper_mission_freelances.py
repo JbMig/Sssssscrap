@@ -15,6 +15,7 @@ BASE = "https://www.mission-freelances.fr"
 session = requests.Session()
 session.headers["User-Agent"] = "Mozilla/5.0 (scraper-perso)"
 NON_DEFINI = "non défini"
+NON_PRECISE = "non précisé"
 DUREE = r"(?:environ\s+|d[’']?environ\s+)?(?:\d+\s*(?:à|-)\s*)?(?:\d+|un|une|deux|trois|six|douze)\s*(?:mois|ans?|semaines?)(?:\s+renouvelables?)?"
 
 
@@ -135,7 +136,46 @@ def anciennete_en_jours(texte):
     return int(m.group(1)) * {"jour": 1, "sem": 7, "mois": 30, "an": 365}[m.group(2)]
 
 
-LIEUX_VAGUES ={"France", "Télétravail", "Île-de-France"}
+ANS = r"(\d{1,2})\s*(?:\+\s*)?(?:(?:à|-|–|et|ou)\s*(\d{1,2})\s*)?\+?\s*(?:ans|années|an)\b"
+
+def extraire_experience(texte):
+    """Années d'expérience demandées : « 5 ans », « 3 à 6 ans », « Débutant accepté »."""
+    for ligne in texte.split("\n"):
+        if not re.search(r"exp[ée]rience|s[ée]niorit[ée]|experience", ligne, re.I):
+            continue
+        for m in re.finditer(ANS, ligne, re.I):
+            contexte = ligne[max(0, m.start() - 80): m.end() + 80]
+            if not re.search(r"exp[ée]rience|s[ée]niorit[ée]|experience", contexte, re.I):
+                continue
+            a, b = int(m.group(1)), int(m.group(2) or 0)
+            if not 0 <= a <= 40 or (b and not a < b <= 45):
+                continue
+            return f"{a} à {b} ans" if b else f"{a} an{'s' if a > 1 else ''}"
+    if re.search(r"d[ée]butant(?:\(?e\)?)?s?\s*(?:\(?e?s?\)?\s*)?(?:accept|bienvenu)|sans exp[ée]rience (?:requise|exig)|aucune exp[ée]rience",
+                 texte, re.I):
+        return "Débutant accepté"
+    return NON_PRECISE
+
+def extraire_diplome(texte):
+    """Diplôme minimum demandé : « Bac +5 », « Bac +3 », « Aucun diplôme »…"""
+    m = re.search(r"bac\s*\+\s*(\d)(?:\s*(?:/|à|-|–|ou)\s*(?:bac\s*)?\+?\s*(\d))?", texte, re.I)
+    if m:
+        return f"Bac +{min(int(m.group(1)), int(m.group(2) or 9))}"
+    for motif, niveau, options in [
+        (r"\b(?:doctorat|ph\.?d)\b", 8, re.I),
+        (r"\b(?:master\s*(?:1|2|\b(?:en|de|d['’]|of))|niveau master|un master|master['’]s|mba|msc|[ée]cole d['’]ing[ée]nieur"
+         r"|dipl[ôo]me d['’]ing[ée]nieur|ing[ée]nieur dipl[ôo]m[ée]|grande [ée]cole|[ée]cole de commerce)", 5, re.I),
+        (r"\b(?:licence\s*(?:pro|professionnelle|en|de|d['’]|\d)|niveau licence|une licence|bachelor)", 3, re.I),
+        (r"\b(?:[Bb][Tt][Ss]|[Dd][Uu][Tt]|[Ii][Uu][Tt]|BUT)\b", 2, 0),   # « BUT » en majuscules seulement (≠ « but »)
+    ]:
+        if re.search(motif, texte, options):
+            return f"Bac +{niveau}"
+    if re.search(r"aucun dipl[ôo]me|sans dipl[ôo]me|dipl[ôo]me non requis|pas de dipl[ôo]me", texte, re.I):
+        return "Aucun diplôme"
+    return NON_PRECISE
+
+
+LIEUX_VAGUES = {"France", "Télétravail", "Île-de-France"}
 
 
 def dedoublonner(offres):
@@ -153,6 +193,7 @@ def dedoublonner(offres):
 
     def completude(o):
         return (o.get("remuneration", NON_DEFINI) != NON_DEFINI, o.get("duree", NON_DEFINI) != NON_DEFINI,
+                (o.get("experience", NON_PRECISE) != NON_PRECISE) + (o.get("diplome", NON_PRECISE) != NON_PRECISE),
                 o["ville"] not in LIEUX_VAGUES, len(o.get("description", "")))
 
     # union-find : regroupe aussi les chaînes (A = B par identifiant, B = C par intitulé)
@@ -199,6 +240,8 @@ def main():
             texte = o["intitule"] + "\n" + desc
             o["remuneration"] = extraire_remuneration(texte)
             o["duree"] = extraire_duree(texte)
+            o["experience"] = extraire_experience(texte)
+            o["diplome"] = extraire_diplome(texte)
 
     avant = len(offres)
     offres = dedoublonner(offres)
@@ -206,7 +249,7 @@ def main():
 
     par_ville, par_type = defaultdict(list), defaultdict(list)
     for o in offres:
-        item = {k: o[k] for k in ("intitule", "description", "remuneration", "duree", "url")}
+        item = {k: o[k] for k in ("intitule", "description", "remuneration", "duree", "experience", "diplome", "url")}
         par_ville[o["ville"]].append(item)
         par_type[o["type"]].append(item)
 

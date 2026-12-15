@@ -1,6 +1,6 @@
 # Sssssscrap
 
-Site qui affiche les missions freelance de [mission-freelances.fr](https://www.mission-freelances.fr/), avec des filtres par ville et par type d'emploi, une page par offre (rémunération, durée, description), un bouton « Rechercher les offres » qui relance le scraper et un bouton « Télécharger en JSON » qui exporte les offres affichées (filtres compris, au même format que le scraper).
+Site qui affiche les missions freelance de [mission-freelances.fr](https://www.mission-freelances.fr/), avec des filtres par ville, type d'emploi, expérience (< 1 an, 1-3 ans, 3 ans+) et diplôme minimum (Bac +3-4, Bac +5, Aucun diplôme), une page par offre (rémunération, durée, description), un bouton « Rechercher les offres » qui relance le scraper et un bouton « Télécharger en JSON » qui exporte les offres affichées (filtres compris, au même format que le scraper).
 
 ## Lancer le site
 
@@ -28,7 +28,7 @@ python scraper_mission_freelances.py --liste paris --jours 0 --csv paris.csv
 
 Options : `--liste` (page du site : `paris`, `lyon`, `tech-it`…), `--jours` (ancienneté maximale en jours ; « Il y a 2 sem. » compte 14 jours, « Il y a 1 mois » 30), `--max` (nombre d'offres), `--sortie` (fichier JSON), `--csv` (export CSV).
 
-Chaque offre contient : `intitule`, `description`, `remuneration` (ex. « 550 €/jour », « 45 000 €/an », ou « non défini »), `duree` (ou « non défini ») et `url`. Le JSON les range dans `par_ville` et `par_type`.
+Chaque offre contient : `intitule`, `description`, `remuneration` (ex. « 550 €/jour », « 45 000 €/an », ou « non défini »), `duree` (ou « non défini »), `experience` (ex. « 5 ans », « 3 à 6 ans », « Débutant accepté »), `diplome` (diplôme minimum : « Bac +5 », « Bac +3 », « Aucun diplôme »…) — ces deux derniers valent « non précisé » quand l'offre ne le dit pas — et `url`. Le JSON les range dans `par_ville` et `par_type`.
 
 Chaque offre n'apparaît qu'une fois : le scraper (et le site, au chargement) fusionne les offres qui ont le même identifiant sur mission-freelances.fr ou le même intitulé dans la même ville, et garde la version la plus complète.
 

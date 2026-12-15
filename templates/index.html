@@ -1,25 +1,26 @@
 {% extends "base.html" %}
+{% set menus_def = [
+  ("ville", "Ville", "Toutes les villes"),
+  ("type", "Type d'emploi", "Tous les types"),
+  ("experience", "Expérience", "Toutes"),
+  ("diplome", "Diplôme minimum", "Tous"),
+] %}
 {% block contenu %}
 <form class="filtres" method="get" action="{{ url_for('liste') }}">
-  <label class="champ">
-    <span class="champ__nom">Ville</span>
-    <select name="ville" onchange="this.form.submit()">
-      <option value="">Toutes les villes</option>
-      {% for v, n in c.villes %}<option value="{{ v }}" {% if v == ville %}selected{% endif %}>{{ v }} ({{ n }})</option>{% endfor %}
+  {% for nom, libelle, tous in menus_def %}
+  <label class="champ champ--{{ nom }}">
+    <span class="champ__nom">{{ libelle }}</span>
+    <select name="{{ nom }}" onchange="this.form.submit()">
+      <option value="">{{ tous }}</option>
+      {% for v, n in menus[nom] %}<option value="{{ v }}" {% if v == choisis[nom] %}selected{% endif %}>{{ v }} ({{ n }})</option>{% endfor %}
     </select>
   </label>
-  <label class="champ">
-    <span class="champ__nom">Type d'emploi</span>
-    <select name="type" onchange="this.form.submit()">
-      <option value="">Tous les types</option>
-      {% for t, n in c.types %}<option value="{{ t }}" {% if t == type_ %}selected{% endif %}>{{ t }} ({{ n }})</option>{% endfor %}
-    </select>
-  </label>
+  {% endfor %}
   <noscript><button class="bouton" type="submit">Filtrer</button></noscript>
-  {% if ville or type_ %}<a class="lien" href="{{ url_for('liste') }}">Effacer les filtres</a>{% endif %}
+  {% if actifs %}<a class="lien" href="{{ url_for('liste') }}">Effacer les filtres</a>{% endif %}
 </form>
 
-{% if not c.offres %}
+{% if vide %}
   <section class="vide">
     <h1>Aucune offre pour l'instant</h1>
     <p>Cliquez sur « Rechercher les offres » pour récupérer les missions de mission-freelances.fr.</p>
@@ -27,13 +28,13 @@
 {% elif not offres %}
   <section class="vide">
     <h1>Aucune offre ne correspond</h1>
-    <p>Aucune mission {% if type_ %}« {{ type_ }} »{% endif %}{% if ville %} à {{ ville }}{% endif %}.</p>
+    <p>Aucune mission ne réunit tous ces critères : {{ actifs.values() | join(", ") }}.</p>
     <a class="bouton" href="{{ url_for('liste') }}">Voir toutes les offres</a>
   </section>
 {% else %}
   <div class="entete-liste">
     <h1 class="compte">{{ "{:,}".format(total).replace(",", " ") }} offre{{ "s" if total > 1 }}</h1>
-    <a class="bouton" href="{{ url_for('telecharger', ville=ville or None, type=type_ or None) }}" download>
+    <a class="bouton" href="{{ url_for('telecharger', **actifs) }}" download>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M2.5 13.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Télécharger en JSON
     </a>
@@ -41,13 +42,15 @@
   <ul class="grille">
     {% for o in offres %}
     <li>
-      <a class="cadre" href="{{ url_for('offre', id=o.id, ville=ville or None, type=type_ or None, page=page if page > 1 else None) }}">
+      <a class="cadre" href="{{ url_for('offre', id=o.id, page=page if page > 1 else None, **actifs) }}">
         <span class="cadre__type">{{ o.type }}</span>
         <h2 class="cadre__titre">{{ o.intitule }}</h2>
         <dl class="cadre__infos">
           <div><dt>Ville</dt><dd>{{ o.ville }}</dd></div>
           {% if o.remuneration != NON_DEFINI %}<div><dt>Rémunération</dt><dd>{{ o.remuneration }}</dd></div>{% endif %}
           {% if o.duree != NON_DEFINI %}<div><dt>Durée</dt><dd>{{ o.duree }}</dd></div>{% endif %}
+          <div><dt>Expérience</dt><dd {% if o.experience == NON_PRECISE %}class="absent"{% endif %}>{{ o.experience }}</dd></div>
+          <div><dt>Diplôme</dt><dd {% if o.diplome == NON_PRECISE %}class="absent"{% endif %}>{{ o.diplome }}</dd></div>
         </dl>
       </a>
     </li>
@@ -56,9 +59,9 @@
 
   {% if pages > 1 %}
   <nav class="pagination" aria-label="Pages">
-    {% if page > 1 %}<a class="bouton" href="{{ url_for('liste', ville=ville or None, type=type_ or None, page=page - 1) }}">Précédent</a>{% else %}<span></span>{% endif %}
+    {% if page > 1 %}<a class="bouton" href="{{ url_for('liste', page=page - 1, **actifs) }}">Précédent</a>{% else %}<span></span>{% endif %}
     <span>Page {{ page }} sur {{ pages }}</span>
-    {% if page < pages %}<a class="bouton" href="{{ url_for('liste', ville=ville or None, type=type_ or None, page=page + 1) }}">Suivant</a>{% else %}<span></span>{% endif %}
+    {% if page < pages %}<a class="bouton" href="{{ url_for('liste', page=page + 1, **actifs) }}">Suivant</a>{% else %}<span></span>{% endif %}
   </nav>
   {% endif %}
 {% endif %}

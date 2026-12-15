@@ -75,13 +75,14 @@ h1, h2 { margin: 0; text-wrap: balance; }
 .champ { display: grid; gap: 6px; }
 .champ__nom { font-size: 14px; font-weight: 600; color: var(--encre-2); }
 .champ select {
-  height: 44px; min-width: 260px; max-width: 100%; padding: 0 40px 0 12px;
+  height: 44px; width: 240px; max-width: 100%; padding: 0 40px 0 12px;
   border: 1px solid var(--trait-fort); border-radius: 8px; background-color: var(--fond); color: var(--encre);
   font: inherit; font-size: 15px; cursor: pointer; appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5l5-5' stroke='%234f5562' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 14px center;
   transition: border-color 150ms ease;
 }
+.champ--experience select, .champ--diplome select { width: 170px; }
 .filtres .lien { line-height: 44px; }
 
 /* Liste */
