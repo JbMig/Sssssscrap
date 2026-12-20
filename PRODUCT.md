@@ -16,12 +16,12 @@ Not specified by the user ("peu importe"). Anyone browsing freelance missions; n
 
 ## Product Purpose
 
-Display the freelance missions collected from mission-freelances.fr by `scraper_mission_freelances.py`, filter them by city and by job type, open each mission on its own readable page, and refresh the data on demand with a "Rechercher les offres" button that runs the scraper.
+Display the freelance missions collected from mission-freelances.fr by `scraper_mission_freelances.py`, filter them by city, job type, required experience and minimum diploma, open each mission on its own readable page, and refresh the data on demand with a "Rechercher les offres" button that runs the scraper.
 
 ## Capabilities and Constraints
 
-- Data per mission: intitulé, type (catégorie métier), ville, ancienneté, url (source page), description (plain text), rémunération (string or "non défini"), durée (string or "non défini").
-- About 10 000 missions, 675 cities, 6 job types; a full scrape takes 10–15 minutes, so refresh must run in the background.
+- Data per mission: intitulé, type (catégorie métier), ville, ancienneté, url (source page), description (plain text), rémunération (string or "non défini"), durée (string or "non défini"), expérience and diplôme (string or "Non précisé"). Each mission appears once (duplicates merged).
+- About 11 000 missions, 6 job types; a full scrape takes about 7 minutes in GitHub Actions, so refresh runs there, never in the Vercel request.
 - Language: French.
 
 ## Evidence on Hand
@@ -31,5 +31,5 @@ Real data only, from the scraper output. No invented missions, figures or testim
 ## Product Principles
 
 - The list must be fast to scan: title, city, rémunération, durée.
-- Missing information says "non indiqué", never a guess.
+- Missing information says "Non précisé", never a guess.
 - Refreshing never leaves the site empty or broken.

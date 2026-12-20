@@ -23,9 +23,9 @@ System UI stack, one family. Tabular numerals everywhere. Sizes: 32 (offer title
 
 ## Components
 
-- **Frame (`.cadre`)**: white, 1px border, 12px radius, 20px padding; type label, title, then a label/value grid (Ville, Rémunération, Durée) pinned to the bottom. Missing values are omitted. Hover (fine pointers only): stronger border, soft offset shadow, title in accent. Press: scale 0.99.
+- **Frame (`.cadre`)**: white, 1px border, 12px radius, 20px padding; type label, title, then a label/value grid (Ville, Rémunération, Durée, Expérience, Diplôme) pinned to the bottom. Missing values show "Non précisé", muted. Hover (fine pointers only): stronger border, soft offset shadow, title in accent. Press: scale 0.99.
 - **Button (`.bouton`)**: 40px high, 8px radius; primary is solid accent. Press: scale 0.97, 160ms ease-out. Busy state: disabled, spinner, "Recherche en cours…".
-- **Select**: 44px, native control with a custom chevron.
+- **Select**: 44px, native control with a custom chevron; four filters in one row (Ville and Type d'emploi 240px, Expérience and Diplôme minimum 170px), each option showing its count given the other filters.
 - **Banner**: full content width, pale tint, enters with `@starting-style` (opacity + 4px, 250ms).
 - **Empty state**: white panel, centered heading, one explanation, one action.
 - **Offer page**: 760px column; facts panel (Ville, Rémunération, Durée, Expérience, Diplôme; "Non précisé" muted when missing), primary link to the source, description split into headings, paragraphs and bullet lists.

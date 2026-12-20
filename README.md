@@ -4,14 +4,14 @@
 
 Projet du **Groupe 8** : Jean Baptiste, Antonin B, Axil, Thomas et Félix.
 
-Site qui affiche les missions freelance de [mission-freelances.fr](https://www.mission-freelances.fr/), avec des filtres par ville, type d'emploi, expérience (< 1 an, 1-3 ans, 3 ans+) et diplôme minimum (Bac +3-4, Bac +5, Aucun diplôme), une page par offre (rémunération, durée, description), un bouton « Rechercher les offres » qui relance le scraper et un bouton « Télécharger en JSON » qui exporte les offres affichées (filtres compris, au même format que le scraper).
+Site qui affiche les missions freelance de [mission-freelances.fr](https://www.mission-freelances.fr/), avec des filtres par ville, type d'emploi, expérience (< 1 an, 1-3 ans, 3 ans+) et diplôme minimum (Bac +3-4, Bac +5, Aucun diplôme), une page par offre (rémunération, durée, expérience, diplôme, description), un bouton « Rechercher les offres » qui relance le scraper et un bouton « Télécharger en JSON » qui exporte les offres affichées (filtres compris, au même format que le scraper).
 
 ## En ligne sur Vercel
 
-Sur Vercel, le site ne fait pas tourner le scraper lui-même (durée limitée, fichiers non conservés). Le travail est réparti ainsi :
+Sur Vercel, le site ne fait pas tourner le scraper lui-même (durée limitée, fichiers non conservés). Il a besoin de deux variables d'environnement dans le projet Vercel : `GH_TOKEN` (clé GitHub avec les droits Actions et Contents sur le dépôt) et `GH_REPO` (`JbMig/Sssssscrap`). Le travail est réparti ainsi :
 
 1. le bouton « Rechercher les offres » lance le workflow GitHub Actions `.github/workflows/scraper.yml` ;
-2. le workflow récupère toutes les offres (10 à 15 minutes) et publie `offres.json.gz` sur la branche `donnees`, réécrite à chaque fois ;
+2. le workflow récupère toutes les offres (environ 7 minutes) et publie `offres.json.gz` sur la branche `donnees`, réécrite à chaque fois ;
 3. le site lit ce fichier sur GitHub et affiche les nouvelles offres dès qu'il est publié. Le bandeau « Recherche en cours » suit le workflow et recharge la page à la fin.
 
 Le workflow peut aussi être lancé à la main : onglet **Actions** → **Recherche des offres** → **Run workflow**. Il ne publie jamais une liste vide : si la recherche ne trouve rien, les offres précédentes restent.
