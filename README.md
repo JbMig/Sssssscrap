@@ -2,6 +2,8 @@
 
 **Site en ligne : [sssssscrap.vercel.app](https://sssssscrap.vercel.app/)**
 
+Projet du **Groupe 8** : Jean Baptiste, Antonin B, Axil, Thomas et Félix.
+
 Site qui affiche les missions freelance de [mission-freelances.fr](https://www.mission-freelances.fr/), avec des filtres par ville, type d'emploi, expérience (< 1 an, 1-3 ans, 3 ans+) et diplôme minimum (Bac +3-4, Bac +5, Aucun diplôme), une page par offre (rémunération, durée, description), un bouton « Rechercher les offres » qui relance le scraper et un bouton « Télécharger en JSON » qui exporte les offres affichées (filtres compris, au même format que le scraper).
 
 ## En ligne sur Vercel
